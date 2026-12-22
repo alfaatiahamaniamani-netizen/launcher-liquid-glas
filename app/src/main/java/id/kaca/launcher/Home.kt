@@ -32,7 +32,7 @@ class Home : Activity() {
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val apps = packageManager.queryIntentActivities(main, 0).sortedBy { it.loadLabel(packageManager).toString().lowercase() }
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(48), dp(12), dp(12)) }
-    root.addView(TextClock(this).also { Style.clock(it); it.setOnClickListener { _ -> startActivity(Intent(this, Panel::class.java)) } })
+    root.addView(TextClock(this).also { Style.clock(it); it.setOnClickListener { _ -> startActivity(Intent(this, Panel::class.java)) }; it.setOnLongClickListener { _ -> startActivity(Intent(this, Control::class.java)); true } })
     val grid = GridView(this).apply { numColumns = Style.prefs(context).getInt("grid", 0) + 4; verticalSpacing = dp(14); isVerticalScrollBarEnabled = false }
     grid.adapter = object : BaseAdapter() {
       override fun getCount() = apps.size
