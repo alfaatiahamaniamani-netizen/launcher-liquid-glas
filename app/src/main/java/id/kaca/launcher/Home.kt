@@ -40,14 +40,14 @@ class Home : Activity() {
       image.foreground = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(0x55FFFFFF, 0, 0)).apply { cornerRadius = dp(15).toFloat(); setStroke(2, 0x66FFFFFF) }
       val holder = FrameLayout(context)
-      holder.addView(image, FrameLayout.LayoutParams(dp(54), dp(54), 17))
+      holder.addView(image, FrameLayout.LayoutParams(dp(60), dp(60), 17))
       badges[a.activityInfo.packageName]?.let { n ->
         holder.addView(TextView(context).apply {
           text = if (n > 99) "99+" else "$n"; textSize = 10f; gravity = 17; setTextColor(-1); minWidth = dp(20); setPadding(dp(4), 0, dp(4), 0)
           background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFF3B30.toInt()); cornerRadius = dp(10).toFloat() }
         }, FrameLayout.LayoutParams(-2, dp(20), Gravity.TOP or Gravity.END))
       }
-      addView(holder, LinearLayout.LayoutParams(dp(66), dp(58)))
+      addView(holder, LinearLayout.LayoutParams(dp(70), dp(66)))
       if (label) addView(TextView(context).apply { text = a.loadLabel(packageManager); textSize = 11f; setSingleLine(); gravity = 17; setTextColor(-1); setPadding(dp(2), dp(5), dp(2), 0) })
       setOnClickListener {
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -78,6 +78,7 @@ class Home : Activity() {
       setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
     })
     val widgets = LinearLayout(this)
+    top.getChildAt(0).visibility = View.GONE
     val (music, update) = musicCard(this); tick = update
     widgets.addView(music, LinearLayout.LayoutParams(0, dp(150), 1f).apply { rightMargin = dp(10) })
     val battery = batteryCard(this).apply {
@@ -106,7 +107,7 @@ class Home : Activity() {
       val chunks = list.chunked(cols * rows); pages = maxOf(1, chunks.size)
       chunks.forEach { chunk ->
         val page = GridLayout(this).apply { columnCount = cols; setPadding(dp(8), 0, dp(8), 0) }
-        chunk.forEach { page.addView(icon(it, true), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = dp(88) }) }
+        chunk.forEach { page.addView(icon(it, search.text.isNotEmpty()), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = dp(88) }) }
         row.addView(page, LinearLayout.LayoutParams(width, -1))
       }
       mark(0)

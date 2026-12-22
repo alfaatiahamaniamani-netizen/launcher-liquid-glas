@@ -36,6 +36,14 @@ class Panel : Activity() {
     card("Warna tema", "Dipakai kalau tanpa wallpaper") { Style.prefs(this).edit().remove("wall").apply(); next("color", Style.colors.size) }
     card("Gaya jam AOD", "Gaya ${Style.prefs(this).getInt("clock", 0) + 1} dari 5") { next("clock", 5) }
     card("Kisi layar", "${Style.prefs(this).getInt("grid", 0) + 4} kolom") { next("grid", 2) }
+    head("LAYAR KUNCI")
+    fun toggle(key: String, name: String) {
+      val on = Style.prefs(this).getBoolean(key, false)
+      card(name, if (on) "Aktif" else "Mati") { Style.prefs(this).edit().putBoolean(key, !on).apply(); draw() }
+    }
+    toggle("lock", "Layar kunci Kaca")
+    toggle("content", "Tampilkan isi notifikasi")
+    card("Lihat contoh", "Buka layar kunci sekarang") { startActivity(Intent(this, Lock::class.java)) }
     head("PULAU NOTIFIKASI")
     val stay = Style.prefs(this).getBoolean("stay", false)
     card("Selalu tampil", if (stay) "Aktif" else "Mati") {

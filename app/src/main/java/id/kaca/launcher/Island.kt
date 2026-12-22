@@ -26,6 +26,11 @@ class Island : NotificationListenerService() {
   private var charging = false
   private val power = object : android.content.BroadcastReceiver() {
     override fun onReceive(c: Context, i: android.content.Intent) {
+      if (i.action == android.content.Intent.ACTION_SCREEN_OFF) {
+        if (Style.prefs(c).getBoolean("lock", false) && Settings.canDrawOverlays(c))
+          runCatching { startActivity(android.content.Intent(this@Island, Lock::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        return
+      }
       val level = c.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
       show(applicationContext, "⚡ Mengisi daya $level%")
     }
@@ -33,7 +38,7 @@ class Island : NotificationListenerService() {
   override fun onDestroy() { if (charging) runCatching { unregisterReceiver(power) }; super.onDestroy() }
   override fun onListenerConnected() {
     live = this
-    if (!charging) { registerReceiver(power, android.content.IntentFilter(android.content.Intent.ACTION_POWER_CONNECTED)); charging = true }
+    if (!charging) { registerReceiver(power, android.content.IntentFilter(android.content.Intent.ACTION_POWER_CONNECTED).apply { addAction(android.content.Intent.ACTION_SCREEN_OFF) }); charging = true }
     if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) }
   override fun onListenerDisconnected() { live = null }
   companion object {
