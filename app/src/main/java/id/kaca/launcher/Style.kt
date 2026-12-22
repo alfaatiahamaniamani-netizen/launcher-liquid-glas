@@ -15,7 +15,7 @@ object Style {
     val mode = prefs(t.context).getInt("clock", 0)
     val f = if (mode == 2) "HH\nmm" else "HH:mm"
     t.format12Hour = f; t.format24Hour = f
-    t.typeface = Typeface.create(if (mode == 1) "sans-serif-thin" else "sans-serif-medium", Typeface.NORMAL)
+    t.typeface = Typeface.create(listOf("sans-serif-medium", "sans-serif-thin", "sans-serif-medium", "serif", "monospace")[mode], Typeface.NORMAL)
     t.textSize = if (mode == 2) 96f else 76f
     t.setTextColor(Color.WHITE); t.gravity = 17; t.setLineSpacing(0f, 0.85f)
   }

@@ -12,12 +12,29 @@ import android.widget.TextView
 
 class Island : NotificationListenerService() {
   override fun onNotificationPosted(s: StatusBarNotification) {
+    val title = s.notification.extras.getCharSequence("android.title")?.toString()
+    if (s.notification.extras.containsKey("android.mediaSession")) {
+      if (title != null && title != song) { song = title; show(applicationContext, "♪ $title") }
+      return
+    }
     if (s.packageName !in pay) return
     val e = s.notification.extras
     val msg = "${e.getCharSequence("android.title") ?: ""} ${e.getCharSequence("android.text") ?: ""}"
     if (Regex("qris|pembayaran|diterima|berhasil", RegexOption.IGNORE_CASE).containsMatchIn(msg)) show(applicationContext, msg)
   }
-  override fun onListenerConnected() { live = this; if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) }
+  private var song: String? = null
+  private var charging = false
+  private val power = object : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context, i: android.content.Intent) {
+      val level = c.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+      show(applicationContext, "⚡ Mengisi daya $level%")
+    }
+  }
+  override fun onDestroy() { if (charging) runCatching { unregisterReceiver(power) }; super.onDestroy() }
+  override fun onListenerConnected() {
+    live = this
+    if (!charging) { registerReceiver(power, android.content.IntentFilter(android.content.Intent.ACTION_POWER_CONNECTED)); charging = true }
+    if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) }
   override fun onListenerDisconnected() { live = null }
   companion object {
     var live: Island? = null

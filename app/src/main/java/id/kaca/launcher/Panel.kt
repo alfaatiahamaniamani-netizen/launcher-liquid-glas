@@ -34,7 +34,7 @@ class Panel : Activity() {
       startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 1)
     }
     card("Warna tema", "Dipakai kalau tanpa wallpaper") { Style.prefs(this).edit().remove("wall").apply(); next("color", Style.colors.size) }
-    card("Gaya jam", "Tebal, tipis, atau bertumpuk") { next("clock", 3) }
+    card("Gaya jam AOD", "Gaya ${Style.prefs(this).getInt("clock", 0) + 1} dari 5") { next("clock", 5) }
     card("Kisi layar", "${Style.prefs(this).getInt("grid", 0) + 4} kolom") { next("grid", 2) }
     head("PULAU NOTIFIKASI")
     val stay = Style.prefs(this).getBoolean("stay", false)
@@ -49,6 +49,11 @@ class Panel : Activity() {
     card("Baca notifikasi", "Untuk notifikasi pembayaran") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
     card("Screensaver AOD", "Jam redup saat dicas") { startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) }
     card("Launcher utama", "Jadikan tombol Home membuka Kaca") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+    card("Privasi", "Cara Kaca memakai notifikasi") {
+      android.app.AlertDialog.Builder(this).setTitle("Privasi")
+        .setMessage("Notifikasi hanya dibaca di HP ini untuk pulau, angka di ikon, dan widget musik. Aplikasi ini tidak punya izin internet. Notifikasi di pulau bukan bukti pembayaran; cek mutasi di aplikasi resmi.")
+        .setPositiveButton("Mengerti", null).show()
+    }
     setContentView(screen(this, ScrollView(this).apply { addView(list) }))
   }
 
