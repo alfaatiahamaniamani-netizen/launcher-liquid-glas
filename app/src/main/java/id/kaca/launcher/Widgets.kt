@@ -12,6 +12,14 @@ import android.view.View
 import android.widget.*
 
 fun dockList(c: Context): List<String> {
+  val p = Style.prefs(c)
+  if (!p.getBoolean("dock4", false)) {
+    val apps = listOf("com.samsung.android.dialer", "com.google.android.dialer", "com.android.chrome", "com.whatsapp",
+      "com.samsung.android.messaging", "com.google.android.apps.messaging", "com.sec.android.app.camera", "com.sec.android.gallery3d")
+      .mapNotNull { c.packageManager.getLaunchIntentForPackage(it)?.component }.map { it.packageName + "/" + it.className }
+    val mine = p.getString("dock", "")!!.split(",").filter { it.isNotEmpty() }
+    p.edit().putString("dock", (mine + apps).distinct().take(4).joinToString(",")).putBoolean("dock4", true).apply()
+  }
   val saved = Style.prefs(c).getString("dock", "")!!.split(",").filter { it.isNotEmpty() }
   if (saved.isNotEmpty()) return saved
   return listOf(Intent(Intent.ACTION_DIAL), Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
@@ -85,4 +93,23 @@ class TallClock(c: Context) : View(c) {
     cv.drawText(t, width / 2f, y, p)
     postInvalidateDelayed(5000)
   }
+}
+
+fun calendarCard(c: Context): View = LinearLayout(c).apply {
+  orientation = LinearLayout.VERTICAL; setPadding(c.dp(10), c.dp(12), c.dp(10), c.dp(8)); background = dark(c.dp(26).toFloat())
+  val now = java.util.Calendar.getInstance()
+  val today = now.get(java.util.Calendar.DAY_OF_MONTH)
+  val days = now.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+  now.set(java.util.Calendar.DAY_OF_MONTH, 1)
+  val offset = now.get(java.util.Calendar.DAY_OF_WEEK) - 1
+  addView(TextView(c).apply { text = android.text.format.DateFormat.format("MMMM", System.currentTimeMillis()).toString().uppercase(); textSize = 11f; setTextColor(0xFFFF453A.toInt()); typeface = Typeface.DEFAULT_BOLD })
+  val grid = GridLayout(c).apply { columnCount = 7 }
+  val cells = listOf("M", "S", "S", "R", "K", "J", "S") + List(offset) { "" } + (1..days).map { "$it" }
+  cells.forEachIndexed { i, s ->
+    grid.addView(TextView(c).apply {
+      text = s; textSize = 9f; gravity = 17; setTextColor(if (i < 7) 0xFF8E8E93.toInt() else -1)
+      if (s == "$today") background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFFF453A.toInt()) }
+    }, GridLayout.LayoutParams(GridLayout.spec(i / 7, 1f), GridLayout.spec(i % 7, 1f)).apply { width = 0; height = 0 })
+  }
+  addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 }

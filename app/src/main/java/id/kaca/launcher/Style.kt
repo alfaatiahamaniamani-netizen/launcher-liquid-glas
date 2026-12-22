@@ -39,10 +39,10 @@ fun screen(c: Context, content: android.view.View): android.view.View {
 }
 
 fun blobs(c: Context, root: android.widget.FrameLayout) {
-  listOf(Triple(0xCCE0457B, -80, 40), Triple(0xAA3FC1FF, 160, 280), Triple(0x99FFB24A, -60, 540)).forEach { (color, x, y) ->
+  listOf(Triple(0x665E5CE6, -170, -100), Triple(0x5564D2FF, 80, 220), Triple(0x44BF5AF2, -140, 480)).forEach { (color, x, y) ->
     val v = android.view.View(c)
-    v.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = c.dp(170).toFloat(); colors = intArrayOf(color.toInt(), 0) }
-    root.addView(v, android.widget.FrameLayout.LayoutParams(c.dp(340), c.dp(340)).apply { leftMargin = c.dp(x); topMargin = c.dp(y) })
+    v.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = c.dp(260).toFloat(); colors = intArrayOf(color.toInt(), 0) }
+    root.addView(v, android.widget.FrameLayout.LayoutParams(c.dp(520), c.dp(520)).apply { leftMargin = c.dp(x); topMargin = c.dp(y) })
   }
 }
 

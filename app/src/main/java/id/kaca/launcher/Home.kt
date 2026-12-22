@@ -79,7 +79,7 @@ class Home : Activity() {
     }.getOrNull() ?: mapOf()
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val apps = packageManager.queryIntentActivities(main, 0).sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(40), 0, dp(10)); isFocusableInTouchMode = true }
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(10)); isFocusableInTouchMode = true }
     fun side() = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), dp(10)) }
 
     val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -92,12 +92,16 @@ class Home : Activity() {
     top.getChildAt(0).visibility = View.GONE
     val (music, update) = musicCard(this); tick = update
     widgets.addView(music, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f).apply { rightMargin = dp(10) })
-    val battery = batteryCard(this).apply {
+    val calendar = calendarCard(this).apply {
       setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
-      setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
     }
-    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
+    widgets.addView(calendar, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
     top.addView(widgets)
+    val pill = TextView(this).apply {
+      text = "●  ${battery(context)}%"; textSize = 12f; gravity = 17; setTextColor(0xFF32D74B.toInt()); background = dark(dp(18).toFloat(), 0xFF000000.toInt())
+      setOnClickListener { v -> v.animate().scaleX(1.8f).scaleY(1.2f).setDuration(180).withEndAction { v.scaleX = 1f; v.scaleY = 1f; startActivity(Intent(context, Control::class.java)) } }
+    }
+    root.addView(pill, LinearLayout.LayoutParams(dp(130), dp(34)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
     root.addView(top, side())
     val search = EditText(this).apply {
       hint = "\uD83D\uDD0D Cari"; setSingleLine(); textSize = 13f; gravity = 17; setTextColor(-1); setHintTextColor(-1); minWidth = dp(110)
@@ -119,7 +123,7 @@ class Home : Activity() {
       val chunks = shown.chunked(cols * rows); pages = maxOf(1, chunks.size)
       chunks.forEach { chunk ->
         val page = GridLayout(this).apply { columnCount = cols; setPadding(dp(8), 0, dp(8), 0) }
-        chunk.forEach { page.addView(icon(it, search.text.isNotEmpty()), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = pager.height / rows }) }
+        chunk.forEach { page.addView(icon(it, true), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = pager.height / rows }) }
         row.addView(page, LinearLayout.LayoutParams(width, -1))
       }
       mark(0)
