@@ -26,6 +26,21 @@ class Panel : Activity() {
     p.edit().putInt(key, (p.getInt(key, 0) + 1) % count).apply(); draw()
   }
 
+  private fun slider(label: String, key: String, low: Int, high: Int, def: Int, island: Boolean = false) {
+    val title = text("$label: ${size(this, key, def)}", 14f)
+    val bar = SeekBar(this).apply { min = low; max = high; progress = size(this@Panel, key, def) }
+    bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+      override fun onProgressChanged(s: SeekBar, v: Int, user: Boolean) { title.text = "$label: $v" }
+      override fun onStartTrackingTouch(s: SeekBar) {}
+      override fun onStopTrackingTouch(s: SeekBar) {
+        Style.prefs(this@Panel).edit().putInt(key, s.progress).apply()
+        if (island) Island.show(applicationContext, if (key.startsWith("idle")) "" else "Contoh pulau: QRIS Rp10.000")
+      }
+    })
+    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)); background = Style.glass(dp(24).toFloat()); addView(title); addView(bar) }
+    list.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+  }
+
   private fun draw() {
     list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(56), dp(16), dp(32)) }
     list.addView(text("Pengaturan", 34f).apply { setPadding(dp(4), 0, 0, dp(8)) })
@@ -52,6 +67,26 @@ class Panel : Activity() {
       draw()
     }
     card("Tes QRIS", "Munculkan contoh notifikasi") { Island.show(applicationContext, "TES: QRIS Rp10.000") }
+    head("UKURAN PULAU")
+    slider("Panjang", "islandW", 120, 400, 320, true)
+    slider("Tinggi", "islandH", 32, 120, 52, true)
+    slider("Posisi atas-bawah", "islandY", 0, 80, 6, true)
+    slider("Posisi kiri-kanan", "islandX", -120, 120, 0, true)
+    slider("Kelengkungan", "islandR", 0, 60, 40, true)
+    slider("Ukuran teks", "islandT", 9, 22, 13, true)
+    slider("Lama tampil (detik)", "islandS", 2, 15, 5, true)
+    slider("Panjang saat diam", "idleW", 40, 250, 110, true)
+    slider("Tinggi saat diam", "idleH", 16, 60, 30, true)
+    head("UKURAN LAYAR")
+    slider("Ikon", "icon", 40, 80, 62)
+    slider("Jarak antarbaris", "gap", 8, 60, 26)
+    slider("Tinggi widget", "widget", 130, 220, 165)
+    slider("Tinggi jam kunci (%)", "clockH", 15, 45, 36)
+    card("Kembalikan ukuran awal", "Semua slider di atas") {
+      val e = Style.prefs(this).edit()
+      listOf("islandW", "islandH", "islandY", "islandX", "islandR", "islandT", "islandS", "idleW", "idleH", "icon", "gap", "widget", "clockH").forEach { e.remove(it) }
+      e.apply(); draw()
+    }
     head("IZIN DAN SISTEM")
     card("Tampil di atas aplikasi", "Wajib untuk pulau") { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
     card("Baca notifikasi", "Untuk notifikasi pembayaran") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }

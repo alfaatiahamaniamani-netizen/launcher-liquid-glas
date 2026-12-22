@@ -45,3 +45,5 @@ fun blobs(c: Context, root: android.widget.FrameLayout) {
     root.addView(v, android.widget.FrameLayout.LayoutParams(c.dp(340), c.dp(340)).apply { leftMargin = c.dp(x); topMargin = c.dp(y) })
   }
 }
+
+fun size(c: Context, key: String, def: Int) = Style.prefs(c).getInt(key, def)

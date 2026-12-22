@@ -57,19 +57,19 @@ class Island : NotificationListenerService() {
       current?.let { runCatching { wm.removeView(it) } }
       val d = c.resources.displayMetrics.density
       val v = TextView(c).apply {
-        text = msg; maxLines = 2; gravity = 17; setTextColor(-1); textSize = 13f
+        text = msg; maxLines = 2; gravity = 17; setTextColor(-1); textSize = size(c, "islandT", 13).toFloat()
         setPadding((20 * d).toInt(), (10 * d).toInt(), (20 * d).toInt(), (10 * d).toInt())
-        background = GradientDrawable().apply { setColor(0xF2000000.toInt()); cornerRadius = 40 * d }
+        background = GradientDrawable().apply { setColor(0xF2000000.toInt()); cornerRadius = size(c, "islandR", 40) * d }
         scaleX = .3f; alpha = 0f
       }
-      val lp = WindowManager.LayoutParams(((if (msg.isEmpty()) 110 else 320) * d).toInt(), if (msg.isEmpty()) (30 * d).toInt() else -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, -3)
-      lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; lp.y = (6 * d).toInt(); lp.alpha = .8f
+      val lp = WindowManager.LayoutParams(((if (msg.isEmpty()) size(c, "idleW", 110) else size(c, "islandW", 320)) * d).toInt(), ((if (msg.isEmpty()) size(c, "idleH", 30) else size(c, "islandH", 52)) * d).toInt(), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, -3)
+      lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; lp.y = (size(c, "islandY", 6) * d).toInt(); lp.x = (size(c, "islandX", 0) * d).toInt(); lp.alpha = .8f
       wm.addView(v, lp); current = v
       v.animate().scaleX(1f).alpha(1f).setDuration(280).setInterpolator(DecelerateInterpolator())
       if (msg.isNotEmpty()) Handler(Looper.getMainLooper()).postDelayed({
         if (current === v) { runCatching { wm.removeView(v) }; current = null; if (Style.prefs(c).getBoolean("stay", false)) idle(c) }
-      }, 5000)
+      }, size(c, "islandS", 5) * 1000L)
     }
   }
 }

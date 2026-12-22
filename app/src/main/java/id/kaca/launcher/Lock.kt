@@ -33,7 +33,7 @@ class Lock : Activity() {
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(24)) }
     box.addView(text("🔒", 20f))
     box.addView(TextClock(this).apply { format12Hour = "EEEE, d MMM"; format24Hour = "EEEE, d MMM"; textSize = 18f; gravity = 17; setTextColor(-1) })
-    box.addView(TallClock(this), LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * .36f).toInt()).apply { bottomMargin = dp(12) })
+    box.addView(TallClock(this), LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * size(this, "clockH", 36) / 100f).toInt()).apply { bottomMargin = dp(12) })
 
     val notes = runCatching { Island.live?.activeNotifications?.filter { !it.isOngoing && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 } }.getOrNull() ?: listOf()
     notes.maxByOrNull { it.postTime }?.let { n ->
