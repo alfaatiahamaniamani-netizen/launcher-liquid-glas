@@ -20,3 +20,19 @@ object Style {
     t.setTextColor(Color.WHITE); t.gravity = 17; t.setLineSpacing(0f, 0.85f)
   }
 }
+
+fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+fun screen(c: Context, content: android.view.View): android.view.View {
+  val root = android.widget.FrameLayout(c)
+  root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Style.color(c), 0xFF05070A.toInt()))
+  Style.prefs(c).getString("wall", null)?.let { s ->
+    runCatching {
+      val src = android.graphics.ImageDecoder.createSource(c.contentResolver, android.net.Uri.parse(s))
+      val bmp = android.graphics.ImageDecoder.decodeBitmap(src) { d, info, _ -> d.setTargetSampleSize(maxOf(1, info.size.height / 1600)) }
+      root.addView(android.widget.ImageView(c).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; setImageBitmap(bmp); setColorFilter(0x55000000, android.graphics.PorterDuff.Mode.SRC_ATOP) }, -1, -1)
+    }
+  }
+  root.addView(content, -1, -1)
+  return root
+}

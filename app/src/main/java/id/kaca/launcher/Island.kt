@@ -17,10 +17,16 @@ class Island : NotificationListenerService() {
     val msg = "${e.getCharSequence("android.title") ?: ""} ${e.getCharSequence("android.text") ?: ""}"
     if (Regex("qris|pembayaran|diterima|berhasil", RegexOption.IGNORE_CASE).containsMatchIn(msg)) show(applicationContext, msg)
   }
+  override fun onListenerConnected() { if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) }
   companion object {
     private val pay = setOf("id.dana", "ovo.id", "com.gojek.app", "com.gojek.gopay", "com.gojek.resto", "com.shopee.id",
       "com.shopeepay.id", "com.telkom.mwallet", "com.bca", "com.bca.mybca.android", "id.co.bri.brimo", "id.bmri.livin", "id.bni.wondr")
     private var current: View? = null
+    fun hide(c: Context) {
+      val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+      current?.let { runCatching { wm.removeView(it) } }; current = null
+    }
+    fun idle(c: Context) = show(c, "")
     fun show(c: Context, msg: String) {
       if (!Settings.canDrawOverlays(c)) return
       val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -32,13 +38,13 @@ class Island : NotificationListenerService() {
         background = GradientDrawable().apply { setColor(0xF2000000.toInt()); cornerRadius = 40 * d }
         scaleX = .3f; alpha = 0f
       }
-      val lp = WindowManager.LayoutParams((320 * d).toInt(), -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      val lp = WindowManager.LayoutParams(((if (msg.isEmpty()) 110 else 320) * d).toInt(), if (msg.isEmpty()) (30 * d).toInt() else -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, -3)
       lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; lp.y = (6 * d).toInt(); lp.alpha = .8f
       wm.addView(v, lp); current = v
       v.animate().scaleX(1f).alpha(1f).setDuration(280).setInterpolator(DecelerateInterpolator())
-      Handler(Looper.getMainLooper()).postDelayed({
-        if (current === v) { runCatching { wm.removeView(v) }; current = null }
+      if (msg.isNotEmpty()) Handler(Looper.getMainLooper()).postDelayed({
+        if (current === v) { runCatching { wm.removeView(v) }; current = null; if (Style.prefs(c).getBoolean("stay", false)) idle(c) }
       }, 5000)
     }
   }
