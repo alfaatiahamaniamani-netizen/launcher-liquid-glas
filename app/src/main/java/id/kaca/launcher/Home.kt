@@ -12,8 +12,12 @@ import android.view.*
 import android.widget.*
 
 class Home : Activity() {
-  override fun onResume() { super.onResume(); draw() }
-  @Deprecated("launcher") override fun onBackPressed() {}
+  private var tick: () -> Unit = {}
+  private var badges = mapOf<String, Int>()
+  private val loop = object : Runnable { override fun run() { tick(); window.decorView.postDelayed(this, 2000) } }
+  override fun onResume() { super.onResume(); draw(); window.decorView.postDelayed(loop, 2000) }
+  override fun onPause() { super.onPause(); window.decorView.removeCallbacks(loop) }
+  @Deprecated("launcher") override fun onBackPressed() { draw() }
 
   private fun id(a: ResolveInfo) = a.activityInfo.packageName + "/" + a.activityInfo.name
   private fun dockIds() = Style.prefs(this).getString("dock", "")!!.split(",").filter { it.isNotEmpty() }
@@ -33,7 +37,17 @@ class Home : Activity() {
     }
     return LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL; gravity = 17
-      addView(image, LinearLayout.LayoutParams(dp(54), dp(54)))
+      image.foreground = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(0x55FFFFFF, 0, 0)).apply { cornerRadius = dp(15).toFloat(); setStroke(2, 0x66FFFFFF) }
+      val holder = FrameLayout(context)
+      holder.addView(image, FrameLayout.LayoutParams(dp(54), dp(54), 17))
+      badges[a.activityInfo.packageName]?.let { n ->
+        holder.addView(TextView(context).apply {
+          text = if (n > 99) "99+" else "$n"; textSize = 10f; gravity = 17; setTextColor(-1); minWidth = dp(20); setPadding(dp(4), 0, dp(4), 0)
+          background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFF3B30.toInt()); cornerRadius = dp(10).toFloat() }
+        }, FrameLayout.LayoutParams(-2, dp(20), Gravity.TOP or Gravity.END))
+      }
+      addView(holder, LinearLayout.LayoutParams(dp(66), dp(58)))
       if (label) addView(TextView(context).apply { text = a.loadLabel(packageManager); textSize = 11f; setSingleLine(); gravity = 17; setTextColor(-1); setPadding(dp(2), dp(5), dp(2), 0) })
       setOnClickListener {
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -48,26 +62,36 @@ class Home : Activity() {
   }
 
   private fun draw() {
+    badges = runCatching {
+      Island.live?.activeNotifications?.filter { !it.isOngoing && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
+        ?.groupingBy { it.packageName }?.eachCount()
+    }.getOrNull() ?: mapOf()
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val apps = packageManager.queryIntentActivities(main, 0).sortedBy { it.loadLabel(packageManager).toString().lowercase() }
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(40), 0, dp(10)); isFocusableInTouchMode = true }
     fun side() = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), dp(10)) }
 
-    val widget = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; setPadding(0, dp(12), 0, dp(12)); background = Style.glass(dp(30).toFloat())
-      addView(TextClock(context).also { Style.clock(it) })
-      addView(TextClock(context).apply { format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"; gravity = 17; setTextColor(-1) })
-      val level = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-      addView(TextView(context).apply { text = "Baterai $level%"; textSize = 12f; gravity = 17; setTextColor(0xB3FFFFFF.toInt()) })
+    val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    top.addView(TextClock(this).apply {
+      format12Hour = "EEEE, d MMMM  •  HH:mm"; format24Hour = "EEEE, d MMMM  •  HH:mm"; gravity = 17; textSize = 16f; setTextColor(-1); setPadding(0, 0, 0, dp(10))
+      setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
+      setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
+    })
+    val widgets = LinearLayout(this)
+    val (music, update) = musicCard(this); tick = update
+    widgets.addView(music, LinearLayout.LayoutParams(0, dp(150), 1f).apply { rightMargin = dp(10) })
+    val battery = batteryCard(this).apply {
       setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
       setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
     }
-    root.addView(widget, side())
+    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(150), 1f))
+    top.addView(widgets)
+    root.addView(top, side())
     val search = EditText(this).apply {
-      hint = "Cari aplikasi"; setSingleLine(); textSize = 14f; gravity = 17; setTextColor(-1); setHintTextColor(0x99FFFFFF.toInt())
-      background = Style.glass(dp(22).toFloat()); setPadding(dp(16), dp(10), dp(16), dp(10))
+      hint = "\uD83D\uDD0D Cari"; setSingleLine(); textSize = 13f; gravity = 17; setTextColor(-1); setHintTextColor(-1); minWidth = dp(110)
+      background = Style.glass(dp(18).toFloat()); setPadding(dp(16), dp(6), dp(16), dp(6))
+      setOnFocusChangeListener { _, f -> if (f) widgets.visibility = View.GONE }
     }
-    root.addView(search, side())
 
     val row = LinearLayout(this)
     val pager = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(row) }
@@ -102,6 +126,7 @@ class Home : Activity() {
     })
     root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
     root.addView(dots)
+    root.addView(search, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, dp(6), 0, dp(8)) })
 
     val dock = LinearLayout(this).apply { setPadding(dp(8), dp(12), dp(8), dp(12)); background = Style.glass(dp(32).toFloat()) }
     val chosen = dockIds().mapNotNull { key -> apps.find { id(it) == key } }

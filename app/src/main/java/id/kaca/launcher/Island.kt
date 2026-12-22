@@ -17,8 +17,10 @@ class Island : NotificationListenerService() {
     val msg = "${e.getCharSequence("android.title") ?: ""} ${e.getCharSequence("android.text") ?: ""}"
     if (Regex("qris|pembayaran|diterima|berhasil", RegexOption.IGNORE_CASE).containsMatchIn(msg)) show(applicationContext, msg)
   }
-  override fun onListenerConnected() { if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) }
+  override fun onListenerConnected() { live = this; if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) }
+  override fun onListenerDisconnected() { live = null }
   companion object {
+    var live: Island? = null
     private val pay = setOf("id.dana", "ovo.id", "com.gojek.app", "com.gojek.gopay", "com.gojek.resto", "com.shopee.id",
       "com.shopeepay.id", "com.telkom.mwallet", "com.bca", "com.bca.mybca.android", "id.co.bri.brimo", "id.bmri.livin", "id.bni.wondr")
     private var current: View? = null
