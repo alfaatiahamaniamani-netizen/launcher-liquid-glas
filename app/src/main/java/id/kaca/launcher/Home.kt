@@ -92,13 +92,14 @@ class Home : Activity() {
     top.getChildAt(0).visibility = View.GONE
     val (music, update) = musicCard(this); tick = update
     widgets.addView(music, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f).apply { rightMargin = dp(10) })
-    val calendar = calendarCard(this).apply {
+    val battery = batteryCard(this).apply {
       setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
+      setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
     }
-    widgets.addView(calendar, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
+    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
     top.addView(widgets)
     val pill = TextView(this).apply {
-      text = "●  ${battery(context)}%"; textSize = 12f; gravity = 17; setTextColor(0xFF32D74B.toInt()); background = dark(dp(18).toFloat(), 0xFF000000.toInt())
+      text = ""; textSize = 12f; gravity = 17; setTextColor(0xFF32D74B.toInt()); background = dark(dp(18).toFloat(), 0xFF000000.toInt())
       setOnClickListener { v -> v.animate().scaleX(1.8f).scaleY(1.2f).setDuration(180).withEndAction { v.scaleX = 1f; v.scaleY = 1f; startActivity(Intent(context, Control::class.java)) } }
     }
     root.addView(pill, LinearLayout.LayoutParams(dp(130), dp(34)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
@@ -123,7 +124,7 @@ class Home : Activity() {
       val chunks = shown.chunked(cols * rows); pages = maxOf(1, chunks.size)
       chunks.forEach { chunk ->
         val page = GridLayout(this).apply { columnCount = cols; setPadding(dp(8), 0, dp(8), 0) }
-        chunk.forEach { page.addView(icon(it, true), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = pager.height / rows }) }
+        chunk.forEach { page.addView(icon(it, search.text.isNotEmpty()), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = pager.height / rows }) }
         row.addView(page, LinearLayout.LayoutParams(width, -1))
       }
       mark(0)
@@ -142,7 +143,6 @@ class Home : Activity() {
       override fun afterTextChanged(s: Editable?) {}
     })
     root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
-    root.addView(dots)
     root.addView(search, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, dp(6), 0, dp(8)) })
 
     val dock = LinearLayout(this).apply { setPadding(dp(8), dp(12), dp(8), dp(12)); background = Style.glass(dp(32).toFloat()) }

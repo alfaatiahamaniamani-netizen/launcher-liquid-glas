@@ -20,7 +20,7 @@ class Pill(c: Context, private val icon: String, var value: Float, private val c
     cv.clipPath(Path().apply { addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, Path.Direction.CW) })
     p.color = 0x55FFFFFF; cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
     p.color = 0xEEFFFFFF.toInt(); cv.drawRect(0f, height * (1 - value), width.toFloat(), height.toFloat(), p)
-    p.color = 0xFF555555.toInt(); cv.drawText(icon, width / 2f, height - context.dp(20).toFloat(), p)
+    glyph(cv, icon, width / 2f, height - context.dp(30).toFloat(), context.dp(11).toFloat(), 0xFF555555.toInt())
   }
   override fun onTouchEvent(e: MotionEvent): Boolean {
     parent.requestDisallowInterceptTouchEvent(true)
@@ -35,7 +35,8 @@ class Control : Activity() {
 
   private fun go(i: Intent) { runCatching { startActivity(i) }.onFailure { Toast.makeText(this, "Tidak tersedia di HP ini", 0).show() } }
   private fun round(s: String, size: Int, action: (TextView) -> Unit) = TextView(this).apply {
-    text = s; textSize = 22f; gravity = 17; setTextColor(-1); background = Style.glass(dp(size).toFloat() / 2)
+    if (s in glyphNames) foreground = Glyph(s) else text = s
+    textSize = 22f; gravity = 17; setTextColor(-1); background = Style.glass(dp(size).toFloat() / 2)
     setOnClickListener { action(this) }
   }
 
@@ -50,7 +51,8 @@ class Control : Activity() {
     val net = GridLayout(this).apply { columnCount = 2; setPadding(dp(8), dp(8), dp(8), dp(8)); background = Style.glass(dp(32).toFloat()) }
     listOf("✈" to Settings.ACTION_AIRPLANE_MODE_SETTINGS, "📶" to Settings.Panel.ACTION_WIFI,
       "📱" to Settings.Panel.ACTION_INTERNET_CONNECTIVITY, "ᛒ" to Settings.ACTION_BLUETOOTH_SETTINGS).forEach { (s, a) ->
-      net.addView(round(s, 60) { go(Intent(a)) }, GridLayout.LayoutParams().apply { width = (cell - dp(16)) / 2; height = (cell - dp(16)) / 2 })
+      val tint = when (s) { "✈" -> 0xFFFF9F0A; "📱" -> 0xFF30D158; else -> 0xFF0A84FF }.toInt()
+      net.addView(round(s, 60) { go(Intent(a)) }.apply { background = dark(dp(60).toFloat(), tint) }, GridLayout.LayoutParams().apply { width = (cell - dp(16)) / 2; height = (cell - dp(16)) / 2 })
     }
     val (music, update) = musicCard(this); tick = update
     half(net, music, cell)
@@ -72,9 +74,9 @@ class Control : Activity() {
     }
     val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     fun wide(s: String, action: () -> Unit) = side.addView(round(s, 60) { action() }.apply { textSize = 14f }, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(6) })
-    wide("🌙 Jangan ganggu") { go(Intent("android.settings.ZEN_MODE_SETTINGS")) }
-    wide("🔔 Suara") { go(Intent(Settings.Panel.ACTION_VOLUME)) }
-    wide("⚙ Pengaturan Kaca") { go(Intent(this, Panel::class.java)) }
+    wide("Jangan ganggu") { go(Intent("android.settings.ZEN_MODE_SETTINGS")) }
+    wide("Suara") { go(Intent(Settings.Panel.ACTION_VOLUME)) }
+    wide("Pengaturan Kaca") { go(Intent(this, Panel::class.java)) }
     half(side, pills, cell)
 
     val row = LinearLayout(this)
@@ -92,6 +94,8 @@ class Control : Activity() {
     quick("🧮") { go(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)) }
     quick("📷") { go(Intent("android.media.action.STILL_IMAGE_CAMERA")) }
     box.addView(row)
-    setContentView(screen(this, ScrollView(this).apply { setBackgroundColor(0x66000000); addView(box) }))
+    val root = screen(this, ScrollView(this).apply { setBackgroundColor(0x66000000); addView(box) }) as FrameLayout
+    if (android.os.Build.VERSION.SDK_INT >= 31) for (i in 0 until root.childCount - 1) root.getChildAt(i).setRenderEffect(RenderEffect.createBlurEffect(40f, 40f, Shader.TileMode.CLAMP))
+    setContentView(root)
   }
 }
