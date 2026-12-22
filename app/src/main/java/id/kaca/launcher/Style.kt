@@ -33,6 +33,15 @@ fun screen(c: Context, content: android.view.View): android.view.View {
       root.addView(android.widget.ImageView(c).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; setImageBitmap(bmp); setColorFilter(0x55000000, android.graphics.PorterDuff.Mode.SRC_ATOP) }, -1, -1)
     }
   }
+  if (Style.prefs(c).getString("wall", null) == null) blobs(c, root)
   root.addView(content, -1, -1)
   return root
+}
+
+fun blobs(c: Context, root: android.widget.FrameLayout) {
+  listOf(Triple(0xCCE0457B, -80, 40), Triple(0xAA3FC1FF, 160, 280), Triple(0x99FFB24A, -60, 540)).forEach { (color, x, y) ->
+    val v = android.view.View(c)
+    v.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = c.dp(170).toFloat(); colors = intArrayOf(color.toInt(), 0) }
+    root.addView(v, android.widget.FrameLayout.LayoutParams(c.dp(340), c.dp(340)).apply { leftMargin = c.dp(x); topMargin = c.dp(y) })
+  }
 }
