@@ -19,6 +19,17 @@ class Home : Activity() {
   override fun onPause() { super.onPause(); window.decorView.removeCallbacks(loop) }
   @Deprecated("launcher") override fun onBackPressed() { draw() }
 
+  private var downX = 0f
+  private var downY = 0f
+  override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+    if (e.action == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y }
+    if (e.action == MotionEvent.ACTION_UP && e.y - downY > dp(110) && e.y - downY > 2 * Math.abs(e.x - downX)) {
+      startActivity(Intent(this, Control::class.java))
+      e.action = MotionEvent.ACTION_CANCEL
+    }
+    return super.dispatchTouchEvent(e)
+  }
+
   private fun id(a: ResolveInfo) = a.activityInfo.packageName + "/" + a.activityInfo.name
   private fun dockIds() = dockList(this)
 
