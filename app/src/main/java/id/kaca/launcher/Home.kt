@@ -20,7 +20,7 @@ class Home : Activity() {
   @Deprecated("launcher") override fun onBackPressed() { draw() }
 
   private fun id(a: ResolveInfo) = a.activityInfo.packageName + "/" + a.activityInfo.name
-  private fun dockIds() = Style.prefs(this).getString("dock", "")!!.split(",").filter { it.isNotEmpty() }
+  private fun dockIds() = dockList(this)
 
   private fun icon(a: ResolveInfo, label: Boolean): View {
     var pic = a.loadIcon(packageManager)
@@ -40,7 +40,7 @@ class Home : Activity() {
       image.foreground = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(0x55FFFFFF, 0, 0)).apply { cornerRadius = dp(15).toFloat(); setStroke(2, 0x66FFFFFF) }
       val holder = FrameLayout(context)
-      holder.addView(image, FrameLayout.LayoutParams(dp(60), dp(60), 17))
+      holder.addView(image, FrameLayout.LayoutParams(dp(62), dp(62), 17))
       badges[a.activityInfo.packageName]?.let { n ->
         holder.addView(TextView(context).apply {
           text = if (n > 99) "99+" else "$n"; textSize = 10f; gravity = 17; setTextColor(-1); minWidth = dp(20); setPadding(dp(4), 0, dp(4), 0)
@@ -80,12 +80,12 @@ class Home : Activity() {
     val widgets = LinearLayout(this)
     top.getChildAt(0).visibility = View.GONE
     val (music, update) = musicCard(this); tick = update
-    widgets.addView(music, LinearLayout.LayoutParams(0, dp(150), 1f).apply { rightMargin = dp(10) })
+    widgets.addView(music, LinearLayout.LayoutParams(0, dp(165), 1f).apply { rightMargin = dp(10) })
     val battery = batteryCard(this).apply {
       setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
       setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
     }
-    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(150), 1f))
+    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(165), 1f))
     top.addView(widgets)
     root.addView(top, side())
     val search = EditText(this).apply {
@@ -104,10 +104,11 @@ class Home : Activity() {
       row.removeAllViews(); pager.scrollTo(0, 0)
       val cols = Style.prefs(this).getInt("grid", 0) + 4
       val rows = maxOf(1, pager.height / dp(88))
-      val chunks = list.chunked(cols * rows); pages = maxOf(1, chunks.size)
+      val shown = if (search.text.isEmpty()) list.filter { id(it) !in dockIds() } else list
+      val chunks = shown.chunked(cols * rows); pages = maxOf(1, chunks.size)
       chunks.forEach { chunk ->
         val page = GridLayout(this).apply { columnCount = cols; setPadding(dp(8), 0, dp(8), 0) }
-        chunk.forEach { page.addView(icon(it, search.text.isNotEmpty()), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = dp(88) }) }
+        chunk.forEach { page.addView(icon(it, search.text.isNotEmpty()), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = pager.height / rows }) }
         row.addView(page, LinearLayout.LayoutParams(width, -1))
       }
       mark(0)

@@ -1,56 +1,88 @@
 package id.kaca.launcher
 import android.content.ComponentName
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
+import android.content.Intent
+import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.BatteryManager
 import android.view.View
 import android.widget.*
 
-fun card(c: Context) = LinearLayout(c).apply {
-  orientation = LinearLayout.VERTICAL; gravity = 17; setPadding(c.dp(12), c.dp(12), c.dp(12), c.dp(12))
-  background = GradientDrawable().apply { setColor(0x99101014.toInt()); cornerRadius = c.dp(28).toFloat(); setStroke(2, 0x44FFFFFF) }
+fun dockList(c: Context): List<String> {
+  val saved = Style.prefs(c).getString("dock", "")!!.split(",").filter { it.isNotEmpty() }
+  if (saved.isNotEmpty()) return saved
+  return listOf(Intent(Intent.ACTION_DIAL), Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
+    Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC))
+    .mapNotNull { i -> c.packageManager.resolveActivity(i, 0)?.activityInfo?.packageName?.let { c.packageManager.getLaunchIntentForPackage(it)?.component } }
+    .map { it.packageName + "/" + it.className }.distinct()
 }
 
-fun batteryCard(c: Context): View = card(c).apply {
-  val level = c.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+fun battery(c: Context) = c.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
+fun dark(radius: Float, color: Int = 0xE61C1C1E.toInt()) = GradientDrawable().apply { setColor(color); cornerRadius = radius; setStroke(2, 0x33FFFFFF) }
+
+fun batteryCard(c: Context): View = LinearLayout(c).apply {
+  orientation = LinearLayout.VERTICAL; setPadding(c.dp(16), c.dp(16), c.dp(16), c.dp(10)); background = dark(c.dp(26).toFloat())
+  val level = battery(c)
   addView(object : View(c) {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(9).toFloat(); strokeCap = Paint.Cap.ROUND }
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = c.dp(7).toFloat(); strokeCap = Paint.Cap.ROUND }
     override fun onDraw(cv: Canvas) {
       val m = p.strokeWidth
-      p.color = 0x55FFFFFF; cv.drawArc(m, m, width - m, height - m, 0f, 360f, false, p)
-      p.color = if (level <= 20) 0xFFFF453A.toInt() else 0xFF32D74B.toInt()
-      cv.drawArc(m, m, width - m, height - m, -90f, level * 3.6f, false, p)
+      p.style = Paint.Style.STROKE; p.color = 0xFF8E8E93.toInt(); cv.drawArc(m, m, width - m, height - m, 0f, 360f, false, p)
+      p.color = if (level <= 20) 0xFFFF453A.toInt() else 0xFF32D74B.toInt(); cv.drawArc(m, m, width - m, height - m, -90f, level * 3.6f, false, p)
+      p.strokeWidth = c.dp(2).toFloat(); p.color = -1
+      cv.drawRoundRect(width * .4f, height * .32f, width * .6f, height * .68f, 6f, 6f, p); p.strokeWidth = m
     }
-  }, LinearLayout.LayoutParams(c.dp(82), c.dp(82)))
-  addView(TextView(c).apply { text = "$level%"; textSize = 28f; gravity = 17; setTextColor(-1) })
+  }, LinearLayout.LayoutParams(c.dp(66), c.dp(66)))
+  addView(View(c), LinearLayout.LayoutParams(1, 0, 1f))
+  addView(TextView(c).apply { text = "$level%"; textSize = 36f; setTextColor(-1); typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) })
 }
 
 fun musicCard(c: Context): Pair<View, () -> Unit> {
   fun session() = runCatching {
     c.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(c, Island::class.java)).firstOrNull()
   }.getOrNull()
-  val title = TextView(c).apply { textSize = 14f; maxLines = 2; gravity = 17; setTextColor(-1) }
-  val row = LinearLayout(c).apply { gravity = 17 }
-  val play = TextView(c)
+  val art = ImageView(c).apply { background = dark(c.dp(12).toFloat(), 0xFF333336.toInt()); clipToOutline = true; scaleType = ImageView.ScaleType.CENTER_CROP }
+  val note = TextView(c).apply { text = "♪"; textSize = 28f; gravity = 17; setTextColor(0xFFAAAAAA.toInt()) }
+  val title = TextView(c).apply { textSize = 13f; maxLines = 2; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }
+  val play = TextView(c).apply { gravity = 17; textSize = 18f; setTextColor(-1); background = dark(c.dp(23).toFloat(), 0xFF3A3A3C.toInt()) }
   val update = {
     val s = session()
-    title.text = s?.metadata?.getString("android.media.metadata.TITLE") ?: "Tidak ada musik"
+    val m = s?.metadata
+    val pic = m?.getBitmap("android.media.metadata.ALBUM_ART")
+    art.setImageBitmap(pic); note.visibility = if (pic == null) View.VISIBLE else View.GONE
+    title.text = m?.getString("android.media.metadata.TITLE") ?: "Tidak diputar"
     play.text = if (s?.playbackState?.state == PlaybackState.STATE_PLAYING) "❚❚" else "▶"
   }
-  fun button(t: TextView, action: () -> Unit) {
-    t.textSize = 20f; t.gravity = 17; t.setTextColor(-1)
-    t.setOnClickListener { action(); t.postDelayed({ update() }, 400) }
-    row.addView(t, LinearLayout.LayoutParams(0, c.dp(48), 1f))
+  play.setOnClickListener {
+    session()?.let { if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause() else it.transportControls.play() }
+    play.postDelayed({ update() }, 400)
   }
-  button(TextView(c).apply { text = "⏮" }) { session()?.transportControls?.skipToPrevious() }
-  button(play) { session()?.let { if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause() else it.transportControls.play() } }
-  button(TextView(c).apply { text = "⏭" }) { session()?.transportControls?.skipToNext() }
-  val box = card(c)
-  box.addView(title, LinearLayout.LayoutParams(-1, 0, 1f)); box.addView(row)
+  title.setOnClickListener { session()?.transportControls?.skipToNext(); title.postDelayed({ update() }, 600) }
+  val box = FrameLayout(c).apply { background = dark(c.dp(26).toFloat()); setPadding(c.dp(14), c.dp(14), c.dp(12), c.dp(12)) }
+  box.addView(art, FrameLayout.LayoutParams(c.dp(62), c.dp(62)))
+  box.addView(note, FrameLayout.LayoutParams(c.dp(62), c.dp(62)))
+  box.addView(title, FrameLayout.LayoutParams(-1, -2, 80).apply { rightMargin = c.dp(50); bottomMargin = c.dp(6) })
+  box.addView(play, FrameLayout.LayoutParams(c.dp(46), c.dp(46), 85))
   update()
   return box to update
+}
+
+class TallClock(c: Context) : View(c) {
+  private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-condensed-light", Typeface.NORMAL); textAlign = Paint.Align.CENTER }
+  override fun onDraw(cv: Canvas) {
+    val t = android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()).toString()
+    p.textScaleX = 1f; p.textSize = height * 1.3f
+    p.textScaleX = minOf(1f, width * .94f / p.measureText(t))
+    val r = Rect(); p.getTextBounds(t, 0, t.length, r)
+    val y = height / 2f - r.exactCenterY()
+    p.style = Paint.Style.FILL; p.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), 0xB3FFFFFF.toInt(), 0x55FFFFFF, Shader.TileMode.CLAMP)
+    cv.drawText(t, width / 2f, y, p)
+    p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = 0xCCFFFFFF.toInt()
+    cv.drawText(t, width / 2f, y, p)
+    postInvalidateDelayed(5000)
+  }
 }
