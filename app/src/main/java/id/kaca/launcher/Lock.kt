@@ -18,9 +18,11 @@ class Lock : Activity() {
   override fun onResume() { super.onResume(); draw() }
   @Deprecated("lock") override fun onBackPressed() {}
 
-  private fun open() {
-    getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null); finish()
+  private fun gate(then: () -> Unit) {
+    if (!hasPin(this)) then()
+    else setContentView(screen(this, pinPad(this, "Masukkan PIN", { draw() }) { pin -> pinOk(this, pin).also { if (it) then() } }))
   }
+  private fun open() = gate { getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null); finish() }
   override fun dispatchTouchEvent(e: MotionEvent): Boolean {
     if (e.action == MotionEvent.ACTION_DOWN) downY = e.y
     if (e.action == MotionEvent.ACTION_UP && downY - e.y > dp(120)) { open(); return true }
@@ -57,7 +59,7 @@ class Lock : Activity() {
       val item = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)); background = Style.glass(dp(22).toFloat()) }
       item.addView(ImageView(this).apply { runCatching { setImageDrawable(packageManager.getApplicationIcon(n.packageName)) } }, LinearLayout.LayoutParams(dp(36), dp(36)))
       item.addView(text("$app\n$body", 13f).apply { gravity = Gravity.START; maxLines = 2; setPadding(dp(12), 0, 0, 0) })
-      item.setOnClickListener { openNote(n.notification.contentIntent) }
+      item.setOnClickListener { gate { openNote(n.notification.contentIntent) } }
       box.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
     }
     val level = battery(this)
@@ -72,7 +74,7 @@ class Lock : Activity() {
       val pkg = key.substringBefore("/")
       info.addView(ImageView(this).apply {
         runCatching { setImageDrawable(packageManager.getApplicationIcon(pkg)) }
-        setOnClickListener { packageManager.getLaunchIntentForPackage(pkg)?.let { open(); startActivity(it) } }
+        setOnClickListener { packageManager.getLaunchIntentForPackage(pkg)?.let { app -> gate { startActivity(app); finish() } } }
       }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(16) })
     }
     box.addView(info)

@@ -41,6 +41,19 @@ class Panel : Activity() {
     list.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
   }
 
+  private fun pin(first: String? = null) {
+    val old = hasPin(this)
+    val title = if (old) "Masukkan PIN lama" else if (first == null) "Buat PIN baru" else "Ulangi PIN"
+    setContentView(screen(this, pinPad(this, title, { draw() }) { p ->
+      when {
+        old -> pinOk(this, p).also { if (it) { Style.prefs(this).edit().remove("pin").apply(); draw() } }
+        first == null -> { pin(p); true }
+        p == first -> { Style.prefs(this).edit().putString("pin", pinHash(this, p)).apply(); draw(); true }
+        else -> false
+      }
+    }))
+  }
+
   private fun draw() {
     list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(56), dp(16), dp(32)) }
     list.addView(text("Pengaturan", 34f).apply { setPadding(dp(4), 0, 0, dp(8)) })
@@ -68,6 +81,7 @@ class Panel : Activity() {
     val lockNames = listOf("Kosong") + names
     card("Widget kunci kiri", lockNames[size(this, "l0", 0)]) { next("l0", 6) }
     card("Widget kunci kanan", lockNames[size(this, "l1", 0)]) { next("l1", 6) }
+    card("PIN Kaca", if (hasPin(this)) "Aktif, ketuk untuk menghapus" else "Buat PIN 4 angka") { pin() }
     card("Lihat contoh", "Buka layar kunci sekarang") { startActivity(Intent(this, Lock::class.java)) }
     head("PULAU NOTIFIKASI")
     toggle("allNotif", "Semua notifikasi di pulau")
