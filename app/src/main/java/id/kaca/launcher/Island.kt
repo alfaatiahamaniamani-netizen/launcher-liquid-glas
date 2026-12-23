@@ -17,7 +17,11 @@ class Island : NotificationListenerService() {
       if (title != null && title != song) { song = title; show(applicationContext, "♪ $title") }
       return
     }
-    if (s.packageName !in pay) return
+    if (s.packageName !in pay) {
+      if (Style.prefs(this).getBoolean("allNotif", false) && !s.isOngoing && s.packageName != packageName && s.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0)
+        show(applicationContext, "${title ?: ""}\n${s.notification.extras.getCharSequence("android.text") ?: ""}", runCatching { packageManager.getApplicationIcon(s.packageName) }.getOrNull())
+      return
+    }
     val e = s.notification.extras
     val msg = "${e.getCharSequence("android.title") ?: ""} ${e.getCharSequence("android.text") ?: ""}"
     if (Regex("qris|pembayaran|diterima|berhasil", RegexOption.IGNORE_CASE).containsMatchIn(msg)) show(applicationContext, msg)
@@ -51,13 +55,15 @@ class Island : NotificationListenerService() {
       current?.let { runCatching { wm.removeView(it) } }; current = null
     }
     fun idle(c: Context) = show(c, "")
-    fun show(c: Context, msg: String) {
+    fun show(c: Context, msg: String, icon: android.graphics.drawable.Drawable? = null) {
       if (!Settings.canDrawOverlays(c)) return
       val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
       current?.let { runCatching { wm.removeView(it) } }
       val d = c.resources.displayMetrics.density
       val v = TextView(c).apply {
-        text = msg; maxLines = 2; gravity = 17; setTextColor(-1); textSize = size(c, "islandT", 13).toFloat()
+        text = msg; maxLines = 2
+        icon?.let { val n = (34 * d).toInt(); it.setBounds(0, 0, n, n); setCompoundDrawables(it, null, null, null); compoundDrawablePadding = (10 * d).toInt() }
+        gravity = 17; setTextColor(-1); textSize = size(c, "islandT", 13).toFloat()
         setPadding((20 * d).toInt(), (10 * d).toInt(), (20 * d).toInt(), (10 * d).toInt())
         background = GradientDrawable().apply { setColor(0xF2000000.toInt()); cornerRadius = size(c, "islandR", 40) * d }
         scaleX = .3f; alpha = 0f

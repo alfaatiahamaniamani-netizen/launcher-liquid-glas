@@ -113,3 +113,18 @@ fun calendarCard(c: Context): View = LinearLayout(c).apply {
   }
   addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 }
+
+fun clockCard(c: Context): View = FrameLayout(c).apply {
+  background = dark(c.dp(26).toFloat()); setPadding(c.dp(18), c.dp(18), c.dp(18), c.dp(18))
+  addView(AnalogClock(c), FrameLayout.LayoutParams(-1, -1, 17))
+}
+
+fun photoCard(c: Context): View = FrameLayout(c).apply {
+  background = dark(c.dp(26).toFloat()); clipToOutline = true
+  val bmp = Style.prefs(c).getString("photo", null)?.let { s -> runCatching {
+    android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, Uri.parse(s))) { d, info, _ ->
+      d.setTargetSampleSize(maxOf(1, info.size.width / 600)) }
+  }.getOrNull() }
+  if (bmp != null) addView(ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageBitmap(bmp) }, -1, -1)
+  else addView(TextView(c).apply { text = "Pilih foto di Pengaturan"; gravity = 17; setTextColor(-1) }, -1, -1)
+}

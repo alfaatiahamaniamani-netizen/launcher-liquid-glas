@@ -10,7 +10,7 @@ object Style {
   fun prefs(c: Context) = c.getSharedPreferences("s", 0)
   fun color(c: Context) = Color.parseColor(colors[prefs(c).getInt("color", 0)])
   fun glass(radius: Float) = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    intArrayOf(0x55FFFFFF, 0x18FFFFFF, 0x30FFFFFF)).apply { cornerRadius = radius; setStroke(2, 0x66FFFFFF) }
+    intArrayOf(0x70FFFFFF, 0x1CFFFFFF, 0x10FFFFFF, 0x48FFFFFF)).apply { cornerRadius = radius; setStroke(2, 0x66FFFFFF) }
   fun clock(t: TextClock) {
     val mode = prefs(t.context).getInt("clock", 0)
     val f = if (mode == 2) "HH\nmm" else "HH:mm"

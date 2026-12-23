@@ -11,11 +11,13 @@ import android.text.TextWatcher
 import android.view.*
 import android.widget.*
 
+private val iconCache = HashMap<String, android.graphics.drawable.Drawable>()
+
 class Home : Activity() {
   private var tick: () -> Unit = {}
   private var badges = mapOf<String, Int>()
   private val loop = object : Runnable { override fun run() { tick(); window.decorView.postDelayed(this, 2000) } }
-  override fun onResume() { super.onResume(); draw(); window.decorView.postDelayed(loop, 2000) }
+  override fun onResume() { super.onResume(); draw(); askHome(); window.decorView.postDelayed(loop, 2000) }
   override fun onPause() { super.onPause(); window.decorView.removeCallbacks(loop) }
   @Deprecated("launcher") override fun onBackPressed() { draw() }
 
@@ -34,7 +36,8 @@ class Home : Activity() {
   private fun dockIds() = dockList(this)
 
   private fun icon(a: ResolveInfo, label: Boolean): View {
-    var pic = a.loadIcon(packageManager)
+    val cached = iconCache.getOrPut(id(a)) { a.loadIcon(packageManager) }
+    var pic = cached.constantState?.newDrawable()?.mutate() ?: cached
     (pic as? AdaptiveIconDrawable)?.let { ad ->
       if (ad.background != null && ad.foreground != null) pic = LayerDrawable(arrayOf(ad.background, ad.foreground)).apply {
         for (i in 0..1) setLayerInset(i, -dp(13), -dp(13), -dp(13), -dp(13))
@@ -60,6 +63,12 @@ class Home : Activity() {
       }
       addView(holder, LinearLayout.LayoutParams(dp(size(context, "icon", 68) + 8), dp(size(context, "icon", 68) + 4)))
       if (label) addView(TextView(context).apply { text = a.loadLabel(packageManager); textSize = 11f; setSingleLine(); gravity = 17; setTextColor(-1); setPadding(dp(2), dp(5), dp(2), 0) })
+      setOnTouchListener { v, e ->
+        val down = e.action == MotionEvent.ACTION_DOWN
+        if (down || e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL)
+          v.animate().scaleX(if (down) .88f else 1f).scaleY(if (down) .88f else 1f).setDuration(120).start()
+        false
+      }
       setOnClickListener {
         val key = "n_" + a.activityInfo.packageName
         Style.prefs(context).edit().putInt(key, size(context, key, 0) + 1).apply()
@@ -129,6 +138,27 @@ class Home : Activity() {
 
   override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBar(this) }
 
+  private fun askHome() {
+    if (Style.prefs(this).getBoolean("asked", false)) return
+    val roles = getSystemService(android.app.role.RoleManager::class.java)
+    if (!roles.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) || roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) return
+    Style.prefs(this).edit().putBoolean("asked", true).apply()
+    runCatching { startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 2) }
+  }
+
+  private fun widget(type: Int): View {
+    val v = when (type) {
+      0 -> musicCard(this).let { tick = it.second; it.first }
+      1 -> batteryCard(this)
+      2 -> calendarCard(this)
+      3 -> clockCard(this)
+      else -> photoCard(this)
+    }
+    if (type != 0) v.setOnClickListener { startActivity(Intent(this, Panel::class.java)) }
+    v.setOnLongClickListener { startActivity(Intent(this, Panel::class.java)); true }
+    return v
+  }
+
   private fun draw() {
     badges = runCatching {
       Island.live?.activeNotifications?.filter { !it.isOngoing && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
@@ -147,13 +177,11 @@ class Home : Activity() {
     })
     val widgets = LinearLayout(this)
     top.getChildAt(0).visibility = View.GONE
-    val (music, update) = musicCard(this); tick = update
-    widgets.addView(music, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f).apply { rightMargin = dp(10) })
-    val battery = batteryCard(this).apply {
-      setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
-      setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
+    tick = {}
+    val h = dp(size(this, "widget", 165))
+    listOf(size(this, "w0", 0), size(this, "w1", 1)).forEachIndexed { n, type ->
+      widgets.addView(widget(type), LinearLayout.LayoutParams(0, h, 1f).apply { if (n == 0) rightMargin = dp(10) })
     }
-    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
     top.addView(widgets)
     root.addView(statusBar(this) { startActivity(Intent(this, Control::class.java)) }, LinearLayout.LayoutParams(-1, dp(38)))
     top.setPadding(dp(14), dp(10), dp(14), dp(12))
@@ -213,6 +241,8 @@ class Home : Activity() {
     if (chosen.isEmpty()) dock.addView(TextView(this).apply { text = "Tahan aplikasi untuk masuk dock"; gravity = 17; setTextColor(-1) }, LinearLayout.LayoutParams(-1, dp(54)))
     root.addView(dock, side())
     setContentView(screen(this, root))
+    root.alpha = .4f; root.scaleX = .97f; root.scaleY = .97f
+    root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     pager.post { fill(apps) }
   }
 }
