@@ -51,13 +51,6 @@ class Panel : Activity() {
     card("Warna tema", "Dipakai kalau tanpa wallpaper") { Style.prefs(this).edit().remove("wall").apply(); next("color", Style.colors.size) }
     card("Gaya jam AOD", "Gaya ${Style.prefs(this).getInt("clock", 0) + 1} dari 5") { next("clock", 5) }
     card("Kisi layar", "${Style.prefs(this).getInt("grid", 0) + 4} kolom") { next("grid", 2) }
-    head("WIDGET")
-    val names = listOf("Musik", "Baterai", "Kalender", "Jam analog", "Foto")
-    card("Widget kiri", names[size(this, "w0", 0)]) { next("w0", 5) }
-    card("Widget kanan", names[size(this, "w1", 1)]) { next("w1", 5) }
-    card("Foto untuk widget", "Pilih dari galeri") {
-      startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 3)
-    }
     head("LAYAR KUNCI")
     fun toggle(key: String, name: String) {
       val on = Style.prefs(this).getBoolean(key, false)
@@ -67,7 +60,6 @@ class Panel : Activity() {
     toggle("content", "Tampilkan isi notifikasi")
     card("Lihat contoh", "Buka layar kunci sekarang") { startActivity(Intent(this, Lock::class.java)) }
     head("PULAU NOTIFIKASI")
-    toggle("allNotif", "Semua notifikasi di pulau")
     val stay = Style.prefs(this).getBoolean("stay", false)
     card("Selalu tampil", if (stay) "Aktif" else "Mati") {
       Style.prefs(this).edit().putBoolean("stay", !stay).apply()
@@ -111,6 +103,6 @@ class Panel : Activity() {
   override fun onActivityResult(req: Int, res: Int, data: Intent?) {
     val uri = data?.data ?: return
     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    Style.prefs(this).edit().putString(if (req == 3) "photo" else "wall", uri.toString()).apply(); draw()
+    Style.prefs(this).edit().putString("wall", uri.toString()).apply(); draw()
   }
 }

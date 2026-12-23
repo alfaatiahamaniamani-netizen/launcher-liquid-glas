@@ -146,19 +146,6 @@ class Home : Activity() {
     runCatching { startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 2) }
   }
 
-  private fun widget(type: Int): View {
-    val v = when (type) {
-      0 -> musicCard(this).let { tick = it.second; it.first }
-      1 -> batteryCard(this)
-      2 -> calendarCard(this)
-      3 -> clockCard(this)
-      else -> photoCard(this)
-    }
-    if (type != 0) v.setOnClickListener { startActivity(Intent(this, Panel::class.java)) }
-    v.setOnLongClickListener { startActivity(Intent(this, Panel::class.java)); true }
-    return v
-  }
-
   private fun draw() {
     badges = runCatching {
       Island.live?.activeNotifications?.filter { !it.isOngoing && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
@@ -177,11 +164,13 @@ class Home : Activity() {
     })
     val widgets = LinearLayout(this)
     top.getChildAt(0).visibility = View.GONE
-    tick = {}
-    val h = dp(size(this, "widget", 165))
-    listOf(size(this, "w0", 0), size(this, "w1", 1)).forEachIndexed { n, type ->
-      widgets.addView(widget(type), LinearLayout.LayoutParams(0, h, 1f).apply { if (n == 0) rightMargin = dp(10) })
+    val (music, update) = musicCard(this); tick = update
+    widgets.addView(music, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f).apply { rightMargin = dp(10) })
+    val battery = batteryCard(this).apply {
+      setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
+      setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
     }
+    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
     top.addView(widgets)
     root.addView(statusBar(this) { startActivity(Intent(this, Control::class.java)) }, LinearLayout.LayoutParams(-1, dp(38)))
     top.setPadding(dp(14), dp(10), dp(14), dp(12))
