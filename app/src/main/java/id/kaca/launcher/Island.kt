@@ -39,14 +39,55 @@ class Island : NotificationListenerService() {
       show(applicationContext, "⚡ Mengisi daya $level%")
     }
   }
-  override fun onDestroy() { if (charging) runCatching { unregisterReceiver(power) }; super.onDestroy() }
+  override fun onDestroy() { stopWatch(); if (charging) runCatching { unregisterReceiver(power) }; super.onDestroy() }
   override fun onListenerConnected() {
     live = this
+    stopWatch()
+    getSystemService(android.hardware.camera2.CameraManager::class.java).registerAvailabilityCallback(cameraWatch, h)
+    h.postDelayed(ticker, 1000)
     if (!charging) { registerReceiver(power, android.content.IntentFilter(android.content.Intent.ACTION_POWER_CONNECTED).apply { addAction(android.content.Intent.ACTION_SCREEN_OFF) }); charging = true }
     if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) }
-  override fun onListenerDisconnected() { live = null }
+  private val h = Handler(Looper.getMainLooper())
+  private var camera = false
+  private var since = 0L
+  private var shown = ""
+  private val cameraWatch = object : android.hardware.camera2.CameraManager.AvailabilityCallback() {
+    override fun onCameraUnavailable(id: String) { camera = true }
+    override fun onCameraAvailable(id: String) { camera = false }
+  }
+  private val ticker: Runnable = object : Runnable { override fun run() { runCatching { refresh() }; h.postDelayed(this, 1000) } }
+  private fun refresh() {
+    val now = System.currentTimeMillis()
+    if (now < busyUntil) return
+    if (dirty) { shown = "?"; dirty = false }
+    val recording = getSystemService(android.media.AudioManager::class.java).activeRecordingConfigurations.isNotEmpty()
+    val playing = runCatching {
+      getSystemService(android.media.session.MediaSessionManager::class.java)
+        .getActiveSessions(android.content.ComponentName(this, Island::class.java))
+        .firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+    }.getOrNull()
+    val text = if (recording) {
+      if (since == 0L) since = now
+      val sec = (now - since) / 1000
+      "🔴 " + (if (camera) "Merekam" else "Mikrofon") + " %02d:%02d".format(sec / 60, sec % 60)
+    } else {
+      since = 0L
+      if (playing != null) "♪ " + (playing.metadata?.getString("android.media.metadata.TITLE") ?: "Musik") else ""
+    }
+    if (text == shown) return
+    shown = text
+    if (text.isNotEmpty()) show(applicationContext, text, live = true)
+    else if (Style.prefs(this).getBoolean("stay", false)) idle(applicationContext) else hide(applicationContext)
+  }
+  private fun stopWatch() {
+    h.removeCallbacks(ticker)
+    runCatching { getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterAvailabilityCallback(cameraWatch) }
+  }
+  override fun onListenerDisconnected() { stopWatch(); live = null }
   companion object {
     var live: Island? = null
+    var busyUntil = 0L
+    var dirty = false
     private val pay = setOf("id.dana", "ovo.id", "com.gojek.app", "com.gojek.gopay", "com.gojek.resto", "com.shopee.id",
       "com.shopeepay.id", "com.telkom.mwallet", "com.bca", "com.bca.mybca.android", "id.co.bri.brimo", "id.bmri.livin", "id.bni.wondr")
     private var current: View? = null
@@ -55,7 +96,7 @@ class Island : NotificationListenerService() {
       current?.let { runCatching { wm.removeView(it) } }; current = null
     }
     fun idle(c: Context) = show(c, "")
-    fun show(c: Context, msg: String, icon: android.graphics.drawable.Drawable? = null) {
+    fun show(c: Context, msg: String, icon: android.graphics.drawable.Drawable? = null, live: Boolean = false) {
       if (!Settings.canDrawOverlays(c)) return
       val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
       current?.let { runCatching { wm.removeView(it) } }
@@ -68,12 +109,13 @@ class Island : NotificationListenerService() {
         background = GradientDrawable().apply { setColor(0xF2000000.toInt()); cornerRadius = size(c, "islandR", 40) * d }
         scaleX = .3f; alpha = 0f
       }
-      val lp = WindowManager.LayoutParams(((if (msg.isEmpty()) size(c, "idleW", 110) else size(c, "islandW", 320)) * d).toInt(), ((if (msg.isEmpty()) size(c, "idleH", 30) else size(c, "islandH", 52)) * d).toInt(), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      val lp = WindowManager.LayoutParams(((if (live) 210 else if (msg.isEmpty()) size(c, "idleW", 110) else size(c, "islandW", 320)) * d).toInt(), ((if (live) size(c, "idleH", 30) + 8 else if (msg.isEmpty()) size(c, "idleH", 30) else size(c, "islandH", 52)) * d).toInt(), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, -3)
       lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; lp.y = (size(c, "islandY", 6) * d).toInt(); lp.x = (size(c, "islandX", 0) * d).toInt(); lp.alpha = .8f
       wm.addView(v, lp); current = v
       v.animate().scaleX(1f).alpha(1f).setDuration(280).setInterpolator(DecelerateInterpolator())
-      if (msg.isNotEmpty()) Handler(Looper.getMainLooper()).postDelayed({
+      if (msg.isNotEmpty() && !live) { busyUntil = System.currentTimeMillis() + size(c, "islandS", 5) * 1000L; dirty = true }
+      if (msg.isNotEmpty() && !live) Handler(Looper.getMainLooper()).postDelayed({
         if (current === v) { runCatching { wm.removeView(v) }; current = null; if (Style.prefs(c).getBoolean("stay", false)) idle(c) }
       }, size(c, "islandS", 5) * 1000L)
     }

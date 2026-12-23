@@ -27,27 +27,39 @@ class Lock : Activity() {
     return super.dispatchTouchEvent(e)
   }
 
+  private fun openNote(intent: android.app.PendingIntent?) {
+    val km = getSystemService(KeyguardManager::class.java)
+    fun go() { runCatching { intent?.send() }; finish() }
+    if (!km.isKeyguardLocked) go()
+    else km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() { go() } })
+  }
+
   private fun text(s: String, size: Float) = TextView(this).apply { text = s; textSize = size; gravity = 17; setTextColor(-1) }
 
   private fun draw() {
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(24)) }
     box.addView(text("🔒", 20f))
     box.addView(TextClock(this).apply { format12Hour = "EEEE, d MMM"; format24Hour = "EEEE, d MMM"; textSize = 18f; gravity = 17; setTextColor(-1) })
-    box.addView(TallClock(this), LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * size(this, "clockH", 36) / 100f).toInt()).apply { bottomMargin = dp(12) })
+    box.addView(TallClock(this), LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * size(this, "clockH", 36) / 100f * (if (size(this, "l0", 0) + size(this, "l1", 0) > 0) .7f else 1f)).toInt()).apply { bottomMargin = dp(12) })
+
+    val widgets = LinearLayout(this)
+    listOf(size(this, "l0", 0), size(this, "l1", 0)).filter { it > 0 }.forEach { type ->
+      val w = when (type) { 1 -> musicCard(this).first; 2 -> batteryCard(this); 3 -> calendarCard(this); 4 -> clockCard(this); else -> photoCard(this) }
+      widgets.addView(w, LinearLayout.LayoutParams(0, dp(140), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+    }
+    box.addView(widgets)
+    box.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
 
     val notes = runCatching { Island.live?.activeNotifications?.filter { !it.isOngoing && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 } }.getOrNull() ?: listOf()
-    notes.maxByOrNull { it.postTime }?.let { n ->
+    notes.sortedByDescending { it.postTime }.take(3).forEach { n ->
       val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(n.packageName, 0)).toString() }.getOrDefault("Notifikasi")
-      val show = Style.prefs(this).getBoolean("content", false)
-      val body = if (show) "${n.notification.extras.getCharSequence("android.title") ?: ""}\n${n.notification.extras.getCharSequence("android.text") ?: ""}" else "Isi disembunyikan"
-      val card = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = Style.glass(dp(26).toFloat()) }
-      card.addView(ImageView(this).apply { runCatching { setImageDrawable(packageManager.getApplicationIcon(n.packageName)) } }, LinearLayout.LayoutParams(dp(44), dp(44)))
-      val more = if (notes.size > 1) "\n${notes.size - 1} notifikasi lainnya" else ""
-      val ago = android.text.format.DateUtils.getRelativeTimeSpanString(n.postTime)
-      card.addView(text("$app  •  $ago\n$body$more", 13f).apply { gravity = Gravity.START; maxLines = 4; setPadding(dp(12), 0, 0, 0) })
-      box.addView(card)
+      val body = if (Style.prefs(this).getBoolean("content", false)) "${n.notification.extras.getCharSequence("android.title") ?: ""}: ${n.notification.extras.getCharSequence("android.text") ?: ""}" else "Ketuk untuk membuka"
+      val item = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)); background = Style.glass(dp(22).toFloat()) }
+      item.addView(ImageView(this).apply { runCatching { setImageDrawable(packageManager.getApplicationIcon(n.packageName)) } }, LinearLayout.LayoutParams(dp(36), dp(36)))
+      item.addView(text("$app\n$body", 13f).apply { gravity = Gravity.START; maxLines = 2; setPadding(dp(12), 0, 0, 0) })
+      item.setOnClickListener { openNote(n.notification.contentIntent) }
+      box.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
     }
-    box.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
     val level = battery(this)
     val info = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
     val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

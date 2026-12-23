@@ -65,6 +65,9 @@ class Panel : Activity() {
     }
     toggle("lock", "Layar kunci Kaca")
     toggle("content", "Tampilkan isi notifikasi")
+    val lockNames = listOf("Kosong") + names
+    card("Widget kunci kiri", lockNames[size(this, "l0", 0)]) { next("l0", 6) }
+    card("Widget kunci kanan", lockNames[size(this, "l1", 0)]) { next("l1", 6) }
     card("Lihat contoh", "Buka layar kunci sekarang") { startActivity(Intent(this, Lock::class.java)) }
     head("PULAU NOTIFIKASI")
     toggle("allNotif", "Semua notifikasi di pulau")
