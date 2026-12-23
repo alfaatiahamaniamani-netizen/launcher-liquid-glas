@@ -23,7 +23,7 @@ class Home : Activity() {
   private var downY = 0f
   override fun dispatchTouchEvent(e: MotionEvent): Boolean {
     if (e.action == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y }
-    if (e.action == MotionEvent.ACTION_UP && e.y - downY > dp(110) && e.y - downY > 2 * Math.abs(e.x - downX)) {
+    if (e.action == MotionEvent.ACTION_UP && downY < dp(130) && e.y - downY > dp(110) && e.y - downY > 2 * Math.abs(e.x - downX)) {
       startActivity(Intent(this, Control::class.java))
       e.action = MotionEvent.ACTION_CANCEL
     }
@@ -72,6 +72,30 @@ class Home : Activity() {
     }
   }
 
+  private fun library(apps: List<ResolveInfo>): View {
+    val names = mapOf(0 to "Game", 1 to "Musik", 2 to "Video", 3 to "Foto", 4 to "Sosial", 5 to "Berita", 6 to "Peta", 7 to "Produktivitas")
+    val box = GridLayout(this).apply { columnCount = 2; setPadding(dp(10), dp(14), dp(10), 0) }
+    val cell = (resources.displayMetrics.widthPixels - dp(20)) / 2
+    apps.groupBy { names[it.activityInfo.applicationInfo.category] ?: "Lainnya" }.forEach { (name, list) ->
+      val mini = GridLayout(this).apply { columnCount = 2; background = Style.glass(dp(28).toFloat()); setPadding(dp(12), dp(12), dp(12), dp(12)) }
+      list.take(4).forEach { a -> mini.addView(ImageView(this).apply { setImageDrawable(a.loadIcon(packageManager)); setPadding(dp(4), dp(4), dp(4), dp(4)) }, GridLayout.LayoutParams().apply { width = (cell - dp(40)) / 2; height = width }) }
+      val folder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = 1; setPadding(dp(8), 0, dp(8), dp(12)) }
+      folder.addView(mini, LinearLayout.LayoutParams(cell - dp(16), cell - dp(16)))
+      folder.addView(TextView(this).apply { text = "$name (${list.size})"; textSize = 12f; setTextColor(-1) })
+      val open = View.OnClickListener {
+        val all = GridLayout(this).apply { columnCount = 4 }
+        list.forEach { all.addView(icon(it, true), GridLayout.LayoutParams().apply { width = dp(72); height = dp(92) }) }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog).setTitle(name).setView(ScrollView(this).apply { addView(all) }).show()
+      }
+      folder.setOnClickListener(open)
+      for (i in 0 until mini.childCount) mini.getChildAt(i).setOnClickListener(open)
+      box.addView(folder, GridLayout.LayoutParams().apply { width = cell })
+    }
+    return ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(box) }
+  }
+
+  override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBar(this) }
+
   private fun draw() {
     badges = runCatching {
       Island.live?.activeNotifications?.filter { !it.isOngoing && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
@@ -98,12 +122,8 @@ class Home : Activity() {
     }
     widgets.addView(battery, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
     top.addView(widgets)
-    val pill = TextView(this).apply {
-      text = ""; textSize = 12f; gravity = 17; setTextColor(0xFF32D74B.toInt()); background = dark(dp(18).toFloat(), 0xFF000000.toInt())
-      setOnClickListener { v -> v.animate().scaleX(1.8f).scaleY(1.2f).setDuration(180).withEndAction { v.scaleX = 1f; v.scaleY = 1f; startActivity(Intent(context, Control::class.java)) } }
-    }
-    root.addView(pill, LinearLayout.LayoutParams(dp(130), dp(34)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
-    root.addView(top, side())
+    root.addView(statusBar(this) { startActivity(Intent(this, Control::class.java)) }, LinearLayout.LayoutParams(-1, dp(38)))
+    top.setPadding(dp(14), dp(10), dp(14), dp(12))
     val search = EditText(this).apply {
       hint = "\uD83D\uDD0D Cari"; setSingleLine(); textSize = 13f; gravity = 17; setTextColor(-1); setHintTextColor(-1); minWidth = dp(110)
       background = Style.glass(dp(18).toFloat()); setPadding(dp(16), dp(6), dp(16), dp(6))
@@ -115,18 +135,27 @@ class Home : Activity() {
     val dots = TextView(this).apply { gravity = 17; setTextColor(-1) }
     val width = resources.displayMetrics.widthPixels
     var pages = 1
-    fun mark(p: Int) { dots.text = (0 until pages).joinToString("  ") { if (it == p) "●" else "○" } }
+    fun mark(p: Int) { search.hint = if (p == 0) "\uD83D\uDD0D Cari" else (0 until pages).joinToString(" ") { if (it == p) "●" else "○" } }
     fun fill(list: List<ResolveInfo>) {
+      (top.parent as? ViewGroup)?.removeView(top)
       row.removeAllViews(); pager.scrollTo(0, 0)
+      val searching = search.text.isNotEmpty()
       val cols = Style.prefs(this).getInt("grid", 0) + 4
-      val rows = maxOf(1, pager.height / dp(size(this, "icon", 62) + size(this, "gap", 26)))
-      val shown = if (search.text.isEmpty()) list.filter { id(it) !in dockIds() } else list
-      val chunks = shown.chunked(cols * rows); pages = maxOf(1, chunks.size)
-      chunks.forEach { chunk ->
-        val page = GridLayout(this).apply { columnCount = cols; setPadding(dp(8), 0, dp(8), 0) }
-        chunk.forEach { page.addView(icon(it, search.text.isNotEmpty()), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = pager.height / rows }) }
+      val rowH = dp(size(this, "icon", 62) + size(this, "gap", 26))
+      val full = maxOf(1, pager.height / rowH)
+      val first = if (searching || search.hasFocus()) full else maxOf(1, (pager.height - dp(size(this, "widget", 165) + 22)) / rowH)
+      val shown = if (searching) list else list.filter { id(it) !in dockIds() }
+      val chunks = listOf(shown.take(cols * first)) + shown.drop(cols * first).chunked(cols * full)
+      chunks.forEachIndexed { n, chunk ->
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (n == 0 && !searching && !search.hasFocus()) page.addView(top)
+        val grid = GridLayout(this).apply { columnCount = cols; setPadding(dp(8), 0, dp(8), 0) }
+        chunk.forEach { grid.addView(icon(it, searching), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = rowH }) }
+        page.addView(grid)
         row.addView(page, LinearLayout.LayoutParams(width, -1))
       }
+      pages = chunks.size
+      if (!searching) { row.addView(library(list), LinearLayout.LayoutParams(width, -1)); pages++ }
       mark(0)
     }
     var start = 0

@@ -30,6 +30,7 @@ class Pill(c: Context, private val icon: String, var value: Float, private val c
 
 class Control : Activity() {
   private var torch = false
+  override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBar(this) }
   private var tick: () -> Unit = {}
   override fun onResume() { super.onResume(); draw(); tick() }
 
@@ -43,7 +44,8 @@ class Control : Activity() {
   private fun draw() {
     val gap = dp(12)
     val cell = (resources.displayMetrics.widthPixels - dp(56)) / 2
-    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(56), dp(22), dp(24)) }
+    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(4), dp(22), dp(24)) }
+    box.addView(statusBar(this) { finish() }, LinearLayout.LayoutParams(-1, dp(38)).apply { bottomMargin = dp(20) })
     fun half(left: View, right: View, h: Int) = box.addView(LinearLayout(this).apply {
       addView(left, LinearLayout.LayoutParams(cell, h).apply { rightMargin = gap }); addView(right, LinearLayout.LayoutParams(cell, h))
     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
