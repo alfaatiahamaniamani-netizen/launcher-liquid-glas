@@ -51,16 +51,18 @@ class Home : Activity() {
       image.foreground = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(0x55FFFFFF, 0, 0)).apply { cornerRadius = dp(15).toFloat(); setStroke(2, 0x66FFFFFF) }
       val holder = FrameLayout(context)
-      holder.addView(image, FrameLayout.LayoutParams(dp(size(context, "icon", 62)), dp(size(context, "icon", 62)), 17))
+      holder.addView(image, FrameLayout.LayoutParams(dp(size(context, "icon", 68)), dp(size(context, "icon", 68)), 17))
       badges[a.activityInfo.packageName]?.let { n ->
         holder.addView(TextView(context).apply {
           text = if (n > 99) "99+" else "$n"; textSize = 10f; gravity = 17; setTextColor(-1); minWidth = dp(20); setPadding(dp(4), 0, dp(4), 0)
           background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFF3B30.toInt()); cornerRadius = dp(10).toFloat() }
         }, FrameLayout.LayoutParams(-2, dp(20), Gravity.TOP or Gravity.END))
       }
-      addView(holder, LinearLayout.LayoutParams(dp(size(context, "icon", 62) + 8), dp(size(context, "icon", 62) + 4)))
+      addView(holder, LinearLayout.LayoutParams(dp(size(context, "icon", 68) + 8), dp(size(context, "icon", 68) + 4)))
       if (label) addView(TextView(context).apply { text = a.loadLabel(packageManager); textSize = 11f; setSingleLine(); gravity = 17; setTextColor(-1); setPadding(dp(2), dp(5), dp(2), 0) })
       setOnClickListener {
+        val key = "n_" + a.activityInfo.packageName
+        Style.prefs(context).edit().putInt(key, size(context, key, 0) + 1).apply()
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
           .setClassName(a.activityInfo.packageName, a.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       }
@@ -72,26 +74,57 @@ class Home : Activity() {
     }
   }
 
-  private fun library(apps: List<ResolveInfo>): View {
-    val names = mapOf(0 to "Game", 1 to "Musik", 2 to "Video", 3 to "Foto", 4 to "Sosial", 5 to "Berita", 6 to "Peta", 7 to "Produktivitas")
-    val box = GridLayout(this).apply { columnCount = 2; setPadding(dp(10), dp(14), dp(10), 0) }
-    val cell = (resources.displayMetrics.widthPixels - dp(20)) / 2
-    apps.groupBy { names[it.activityInfo.applicationInfo.category] ?: "Lainnya" }.forEach { (name, list) ->
-      val mini = GridLayout(this).apply { columnCount = 2; background = Style.glass(dp(28).toFloat()); setPadding(dp(12), dp(12), dp(12), dp(12)) }
-      list.take(4).forEach { a -> mini.addView(ImageView(this).apply { setImageDrawable(a.loadIcon(packageManager)); setPadding(dp(4), dp(4), dp(4), dp(4)) }, GridLayout.LayoutParams().apply { width = (cell - dp(40)) / 2; height = width }) }
-      val folder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = 1; setPadding(dp(8), 0, dp(8), dp(12)) }
-      folder.addView(mini, LinearLayout.LayoutParams(cell - dp(16), cell - dp(16)))
-      folder.addView(TextView(this).apply { text = "$name (${list.size})"; textSize = 12f; setTextColor(-1) })
-      val open = View.OnClickListener {
-        val all = GridLayout(this).apply { columnCount = 4 }
-        list.forEach { all.addView(icon(it, true), GridLayout.LayoutParams().apply { width = dp(72); height = dp(92) }) }
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog).setTitle(name).setView(ScrollView(this).apply { addView(all) }).show()
-      }
-      folder.setOnClickListener(open)
-      for (i in 0 until mini.childCount) mini.getChildAt(i).setOnClickListener(open)
-      box.addView(folder, GridLayout.LayoutParams().apply { width = cell })
+  private fun category(a: ResolveInfo): String {
+    val p = a.activityInfo.packageName.lowercase()
+    fun has(vararg k: String) = k.any { p.contains(it) }
+    return when {
+      a.activityInfo.applicationInfo.category == 0 -> "Game"
+      has("whatsapp", "facebook", "instagram", "telegram", "tiktok", "musically", "twitter", "discord", "messag") -> "Sosial"
+      has("dana", "ovo", "bank", "bca", "bri", "pay", "wallet", "gojek", "shopee", "tokopedia") -> "Keuangan & Belanja"
+      has("youtube", "music", "video", "spotify", "radio", "gallery", "camera", "capcut", "alight") -> "Hiburan & Kreasi"
+      has("docs", "drive", "gmail", "office", "calendar", "note", "onedrive", "meet") -> "Produktivitas"
+      has("samsung", "sec.android", "android", "google") -> "Utilitas"
+      else -> "Lainnya"
     }
-    return ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(box) }
+  }
+
+  private fun library(apps: List<ResolveInfo>): View {
+    val box = GridLayout(this).apply { columnCount = 2 }
+    val cell = (resources.displayMetrics.widthPixels - dp(20)) / 2
+    val inner = (cell - dp(40)) / 2
+    fun spot() = GridLayout.LayoutParams().apply { width = inner; height = inner }
+    fun folder(name: String, list: List<ResolveInfo>) {
+      if (list.isEmpty()) return
+      val tile = GridLayout(this).apply { columnCount = 2; background = Style.glass(dp(30).toFloat()); setPadding(dp(12), dp(12), dp(12), dp(12)) }
+      val big = if (list.size > 4) 3 else list.size
+      list.take(big).forEach { a -> tile.addView(ImageView(this).apply {
+        setImageDrawable(a.loadIcon(packageManager)); setPadding(dp(3), dp(3), dp(3), dp(3)); setOnClickListener { icon(a, false).performClick() }
+      }, spot()) }
+      if (list.size > 4) {
+        val mini = GridLayout(this).apply { columnCount = 2 }
+        list.drop(3).take(4).forEach { a -> mini.addView(ImageView(this).apply { setImageDrawable(a.loadIcon(packageManager)); setPadding(dp(2), dp(2), dp(2), dp(2)) }, GridLayout.LayoutParams().apply { width = inner / 2; height = inner / 2 }) }
+        val open = View.OnClickListener {
+          val all = GridLayout(this).apply { columnCount = 4 }
+          list.forEach { all.addView(icon(it, true), GridLayout.LayoutParams().apply { width = dp(72); height = dp(100) }) }
+          android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog).setTitle(name).setView(ScrollView(this).apply { addView(all) }).show()
+        }
+        mini.setOnClickListener(open)
+        for (i in 0 until mini.childCount) mini.getChildAt(i).setOnClickListener(open)
+        tile.addView(mini, spot())
+      }
+      val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = 1; setPadding(dp(8), 0, dp(8), dp(12)) }
+      wrap.addView(tile, LinearLayout.LayoutParams(cell - dp(16), cell - dp(16)))
+      wrap.addView(TextView(this).apply { text = name; textSize = 12f; setTextColor(-1) })
+      box.addView(wrap, GridLayout.LayoutParams().apply { width = cell })
+    }
+    folder("Saran", apps.sortedByDescending { size(this, "n_" + it.activityInfo.packageName, 0) }.take(4))
+    folder("Baru ditambahkan", apps.sortedByDescending { runCatching { packageManager.getPackageInfo(it.activityInfo.packageName, 0).firstInstallTime }.getOrDefault(0L) }.take(7))
+    apps.groupBy { category(it) }.forEach { (name, list) -> folder(name, list) }
+    val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), 0) }
+    page.addView(TextView(this).apply { text = "\uD83D\uDD0D Pustaka aplikasi"; gravity = 17; setTextColor(-1); setPadding(0, dp(12), 0, dp(12)); background = Style.glass(dp(24).toFloat()) },
+      LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(14)) })
+    page.addView(box)
+    return ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(page) }
   }
 
   override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) hideBar(this) }
@@ -141,7 +174,7 @@ class Home : Activity() {
       row.removeAllViews(); pager.scrollTo(0, 0)
       val searching = search.text.isNotEmpty()
       val cols = Style.prefs(this).getInt("grid", 0) + 4
-      val rowH = dp(size(this, "icon", 62) + size(this, "gap", 26))
+      val rowH = dp(size(this, "icon", 68) + size(this, "gap", 26))
       val full = maxOf(1, pager.height / rowH)
       val first = if (searching || search.hasFocus()) full else maxOf(1, (pager.height - dp(size(this, "widget", 165) + 22)) / rowH)
       val shown = if (searching) list else list.filter { id(it) !in dockIds() }

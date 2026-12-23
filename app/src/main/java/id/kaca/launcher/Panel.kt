@@ -78,7 +78,7 @@ class Panel : Activity() {
     slider("Panjang saat diam", "idleW", 40, 250, 110, true)
     slider("Tinggi saat diam", "idleH", 16, 60, 30, true)
     head("UKURAN LAYAR")
-    slider("Ikon", "icon", 40, 80, 62)
+    slider("Ikon", "icon", 40, 80, 68)
     slider("Jarak antarbaris", "gap", 8, 60, 26)
     slider("Tinggi widget", "widget", 130, 220, 165)
     slider("Tinggi jam kunci (%)", "clockH", 15, 45, 36)

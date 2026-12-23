@@ -3,7 +3,7 @@ android {
   namespace 'id.kaca.launcher'
   compileSdk 34
   signingConfigs { debug { storeFile file('test.p12'); storeType 'pkcs12'; storePassword 'kacates123'; keyAlias 'kaca'; keyPassword 'kacates123' } }
-  defaultConfig { applicationId 'id.kaca.launcher'; minSdk 29; targetSdk 34; versionCode 13; versionName '13.0' }
+  defaultConfig { applicationId 'id.kaca.launcher'; minSdk 29; targetSdk 34; versionCode 14; versionName '14.0' }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = '17' }
 }
