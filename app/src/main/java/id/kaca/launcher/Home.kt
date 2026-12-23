@@ -62,7 +62,7 @@ class Home : Activity() {
         }, FrameLayout.LayoutParams(-2, dp(20), Gravity.TOP or Gravity.END))
       }
       addView(holder, LinearLayout.LayoutParams(dp(size(context, "icon", 68) + 8), dp(size(context, "icon", 68) + 4)))
-      if (label) addView(TextView(context).apply { text = a.loadLabel(packageManager); textSize = 11f; setSingleLine(); gravity = 17; setTextColor(-1); setPadding(dp(2), dp(5), dp(2), 0) })
+      if (label) addView(TextView(context).apply { text = if (a.activityInfo.packageName == packageName) "Pengaturan Kaca" else a.loadLabel(packageManager); textSize = 11f; setSingleLine(); gravity = 17; setTextColor(-1); setPadding(dp(2), dp(5), dp(2), 0) })
       setOnTouchListener { v, e ->
         val down = e.action == MotionEvent.ACTION_DOWN
         if (down || e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL)
@@ -70,6 +70,7 @@ class Home : Activity() {
         false
       }
       setOnClickListener {
+        if (a.activityInfo.packageName == packageName) { startActivity(Intent(context, Panel::class.java)); return@setOnClickListener }
         val key = "n_" + a.activityInfo.packageName
         Style.prefs(context).edit().putInt(key, size(context, key, 0) + 1).apply()
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -146,6 +147,17 @@ class Home : Activity() {
     runCatching { startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 2) }
   }
 
+  private fun widget(type: Int): View {
+    val v = when (type) {
+      0 -> musicCard(this).let { tick = it.second; it.first }
+      1 -> batteryCard(this)
+      2 -> calendarCard(this)
+      3 -> clockCard(this)
+      else -> photoCard(this)
+    }
+    return v
+  }
+
   private fun draw() {
     badges = runCatching {
       Island.live?.activeNotifications?.filter { !it.isOngoing && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
@@ -164,13 +176,11 @@ class Home : Activity() {
     })
     val widgets = LinearLayout(this)
     top.getChildAt(0).visibility = View.GONE
-    val (music, update) = musicCard(this); tick = update
-    widgets.addView(music, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f).apply { rightMargin = dp(10) })
-    val battery = batteryCard(this).apply {
-      setOnClickListener { startActivity(Intent(context, Panel::class.java)) }
-      setOnLongClickListener { startActivity(Intent(context, Control::class.java)); true }
+    tick = {}
+    val h = dp(size(this, "widget", 165))
+    listOf(size(this, "w0", 0), size(this, "w1", 1)).forEachIndexed { n, type ->
+      widgets.addView(widget(type), LinearLayout.LayoutParams(0, h, 1f).apply { if (n == 0) rightMargin = dp(10) })
     }
-    widgets.addView(battery, LinearLayout.LayoutParams(0, dp(size(this, "widget", 165)), 1f))
     top.addView(widgets)
     root.addView(statusBar(this) { startActivity(Intent(this, Control::class.java)) }, LinearLayout.LayoutParams(-1, dp(38)))
     top.setPadding(dp(14), dp(10), dp(14), dp(12))
@@ -202,6 +212,7 @@ class Home : Activity() {
         val grid = GridLayout(this).apply { columnCount = cols; setPadding(dp(8), 0, dp(8), 0) }
         chunk.forEach { grid.addView(icon(it, searching), GridLayout.LayoutParams().apply { this.width = (width - dp(16)) / cols; height = rowH }) }
         page.addView(grid)
+        page.setOnLongClickListener { startActivity(Intent(this, Panel::class.java)); true }
         row.addView(page, LinearLayout.LayoutParams(width, -1))
       }
       pages = chunks.size
